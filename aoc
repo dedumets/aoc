@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+
+usage() {
+  echo "A shell-based Advent of Code framework."
+  echo ""
+  echo "Usage: aoc [OPTIONS] <COMMAND>"
+  echo ""
+  echo "Commands:"
+  echo "  solve    Run a solution against the real input file"
+  echo "  test     Run a solution against the example input file"
+  echo "  compile  Compile a solution for all compilable languages in the 'languages' option"
+  echo "  fetch    Downloads and stores the puzzle input files"
+  echo ""
+  echo "Options:"
+  echo "  -h, --help                   Print this message"
+  echo "  -l, --languages <languages>  Comma-separated programming languages to execute the command against"
+  echo "  --years <years>              Comma-separated years to execute the command against (default: 2026)"
+  echo "  --days <days>                Comma-separated days to execute the command against (default: 1)"
+  echo ""
+  echo "Environment variables:"
+  echo "  ADVENT_OF_CODE_SESSION  Value of the 'session' cookie from an authenticated adventofcode.com user"
+}
+
+usage
+
