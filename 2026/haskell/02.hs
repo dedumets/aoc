@@ -35,9 +35,6 @@ part2 input =
    in count waypoints program
 
 main = do
-  -- TODO: Abstract away file handling; separate example from input.
-  handle <- openFile "infiles/2026-02.txt" ReadMode
-  contents <- hGetContents handle
+  contents <- getContents
   print ("Part 1: " ++ show (part1 contents))
   print ("Part 2: " ++ show (part2 contents))
-  hClose handle
