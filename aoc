@@ -1,6 +1,26 @@
-#!/usr/bin/env bash
+#!/usr/bin/env zsh
 
-usage() {
+emulate -L zsh
+
+# MARK: Configuration
+
+DEFAULT_LANGUAGES=haskell
+DEFAULT_YEARS=2026
+DEFAULT_DAYS=1
+
+typeset -A _aoc_compile_commands
+_aoc_compile_commands[haskell]="ghc -v0 -O2 ./{year}/haskell/{day}.hs"
+
+typeset -A _aoc_runner_commands
+_aoc_runner_commands[haskell]="./{year}/haskell/{day}"
+
+typeset -a _aoc_commands
+_aoc_commands=(solve test compile fetch)
+
+# MARK: Implementation
+
+# Output the usage message for this command-line utility.
+_aoc_usage() {
   echo "A shell-based Advent of Code framework."
   echo ""
   echo "Usage: aoc [OPTIONS] <COMMAND>"
@@ -14,12 +34,98 @@ usage() {
   echo "Options:"
   echo "  -h, --help                   Print this message"
   echo "  -l, --languages <languages>  Comma-separated programming languages to execute the command against"
-  echo "  --years <years>              Comma-separated years to execute the command against (default: 2026)"
-  echo "  --days <days>                Comma-separated days to execute the command against (default: 1)"
+  echo "  --years <years>              Comma-separated years to execute the command against (default: $DEFAULT_YEARS)"
+  echo "  --days <days>                Comma-separated days to execute the command against (default: $DEFAULT_DAYS)"
   echo ""
   echo "Environment variables:"
   echo "  ADVENT_OF_CODE_SESSION  Value of the 'session' cookie from an authenticated adventofcode.com user"
 }
 
-usage
+# Output an error message caused by misuse of this command-line utility.
+_aoc_error() {
+  print -u2 "aoc: $*"
+  _aoc_usage >&2
+  exit 1
+}
 
+# Split a CSV into individual values.
+_aoc_split_csv() {
+  local IFS=','
+  REPLY=(${=1})
+}
+
+# MARK: Parsing
+
+languages=$DEFAULT_LANGUAGES
+years=$DEFAULT_YEARS
+days=$DEFAULT_DAYS
+typeset -a _aoc_positionals
+
+while (( $# )); do
+  case $1 in
+    -h|--help) _aoc_usage; exit 0 ;;
+    --) shift; _aoc_positionals+=("$@"); break ;;
+    -l|--languages|--years|--days)
+      (( $# > 1 )) || _aoc_error "option $1 requires an argument"
+      case $1 in
+        -l|--languages) languages=$2 ;;
+        --years) years=$2 ;;
+        --days) days=$2 ;;
+      esac
+      shift
+      ;;
+    -*=*)
+      case ${1%%=*} in
+        -l|--languages) languages=${1#*=} ;;
+        --years) years=${1#*=} ;;
+        --days) days=${1#*=} ;;
+        *) _aoc_error "unrecognized option: ${1%%=*}" ;;
+      esac
+      ;;
+    -l?*) languages=${1#-l} ;;
+    -*) _aoc_error "unrecognized option: $1" ;;
+    *) _aoc_positionals+=("$1") ;;
+  esac
+  shift
+done
+
+[[ $languages =~ '^[^,]+(,[^,]+)*$' ]] || _aoc_error "invalid --languages value: '$languages'"
+[[ $years =~ '^[^,]+(,[^,]+)*$' ]] || _aoc_error "invalid --years value: '$years'"
+[[ $days =~ '^[^,]+(,[^,]+)*$' ]] || _aoc_error "invalid --days value: '$days'"
+
+_aoc_split_csv "$languages"; languages=("${REPLY[@]}")
+_aoc_split_csv "$years"; years=("${REPLY[@]}")
+_aoc_split_csv "$days"; days=("${REPLY[@]}")
+
+# MARK: Validation
+
+(( ${#_aoc_positionals} >= 1 )) || _aoc_error "missing command"
+(( ${#_aoc_positionals} == 1 )) || _aoc_error "unexpected argument: ${_aoc_positionals[2]}"
+
+command=${_aoc_positionals[1]}
+
+case $command in
+  solve|test|compile|fetch) ;;
+  *) _aoc_error "unknown command: '$command' (expected one of: ${_aoc_commands[*]})" ;;
+esac
+
+for _aoc_language in $languages; do
+  [[ -n $_aoc_language ]] || _aoc_error "empty entry in --languages"
+  if (( ! ${+_aoc_runner_commands[$_aoc_language]} && ! ${+_aoc_compile_commands[$_aoc_language]} )); then
+    _aoc_error "unknown language: '$_aoc_language' (available: ${(k)_aoc_runner_commands})"
+  fi
+done
+
+for _aoc_year in $years; do
+  [[ $_aoc_year =~ '^[1-9][0-9]*$' ]] || _aoc_error "invalid year: '$_aoc_year' (expected a positive integer)"
+done
+
+for _aoc_day in $days; do
+  [[ $_aoc_day =~ '^[1-9][0-9]*$' ]] || _aoc_error "invalid day: '$_aoc_day' (expected an integer between 1 and 25)"
+  (( 10#$_aoc_day <= 25 )) || _aoc_error "invalid day: '$_aoc_day' (expected an integer between 1 and 25)"
+done
+
+# MARK: Dispatch
+
+print -u2 "aoc: command '$command' is not implemented yet"
+exit 1
