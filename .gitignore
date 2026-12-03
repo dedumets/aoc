@@ -1,2 +1,6 @@
+# All input files as they should be sourced manually
 infiles/*
 !infiles/README.md
+
+# All compiled output across all languages
+/build/

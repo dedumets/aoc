@@ -6,18 +6,23 @@ emulate -L zsh
 
 DEFAULT_LANGUAGES=haskell
 DEFAULT_YEARS=2026
-DEFAULT_DAYS=1
+DEFAULT_DAYS=3
+BUILD_DIR=build
 
 typeset -A _aoc_compile_commands
-_aoc_compile_commands[haskell]="ghc -v0 -O2 ./{year}/haskell/{day}.hs"
+# ghc can't create directories on its own, so the command must create it for us
+# -outputdir redirects the .hi/.o/stub files, -o redirects the final binary
+# -v0 silences compiler warnings
+# -optl-Wl,-w silences the ld linker warnings
+_aoc_compile_commands[haskell]="mkdir -p {build}/haskell/{year} && ghc -v0 -O2 -optl-Wl,-w -outputdir {build}/haskell/{year} -o {build}/haskell/{year}/{day} ./{year}/haskell/{day}.hs"
 
 typeset -A _aoc_runner_commands
-_aoc_runner_commands[haskell]="./{year}/haskell/{day}"
+_aoc_runner_commands[haskell]="./{build}/haskell/{year}/{day}"
 
 typeset -a _aoc_commands
 _aoc_commands=(solve test compile fetch)
 
-# MARK: Implementation
+# MARK: Functions
 
 # Output the usage message for this command-line utility.
 _aoc_usage() {
@@ -41,6 +46,150 @@ _aoc_usage() {
   echo "  ADVENT_OF_CODE_SESSION  Value of the 'session' cookie from an authenticated adventofcode.com user"
 }
 
+# Implementation for the `solve` command.
+#
+# Runs the selected solutions against the real input data and outputs its results.
+_aoc_solve() {
+  local year day language day_fmt
+  for year in $years; do
+    for day in $days; do
+      day_fmt=$(_aoc_day_fmt $day)
+      for language in $languages; do
+        if (( ${+_aoc_runner_commands[$language]} )); then
+          _aoc_expand "${_aoc_runner_commands[$language]}" "$year" "$day_fmt"
+          eval "cat ./infiles/${year}/${day_fmt}/input.txt | $REPLY"
+        else
+          print -u2 "aoc: language '$language' has no runner command, skipping"
+        fi
+      done
+    done
+  done
+}
+
+# Implementation for the `test` command.
+#
+# Runs the selected solutions against every example input and compares the
+# result to its corresponding output file.
+#
+# Examples live in infiles/<year>/<day>/ as example-<nn>-{input,output}.txt.
+# The output file holds the expected results as "part1<TAB>part2".
+_aoc_test() {
+  local year day language day_fmt input output expected actual rc runner case
+  local -a actual_f exp_f
+  local total=0 failures=0 part exp act ok msg note checked
+
+  for year in $years; do
+    for day in $days; do
+      day_fmt=$(_aoc_day_fmt $day)
+      for language in $languages; do
+        if (( ! ${+_aoc_runner_commands[$language]} )); then
+          print -u2 "aoc: language '$language' has no runner command, skipping"
+          continue
+        fi
+
+        _aoc_expand "${_aoc_runner_commands[$language]}" "$year" "$day_fmt"
+        runner=$REPLY
+
+        for input in infiles/${year}/${day_fmt}/example-*-input.txt(N); do
+          output=${input/-input.txt/-output.txt}
+          case=${input##*/}; case=${case%-input.txt}
+          (( total++ ))
+          actual=$(eval "cat $input | $runner")
+          rc=$?
+          _aoc_split $'\t' "$actual"; actual_f=("${REPLY[@]}")
+
+          ok=1; msg=''; note=''; checked=0
+          if (( rc != 0 )); then
+            ok=0
+            msg="runner exited with status $rc"
+            (( rc == 127 )) && msg+=' (binary missing? run '"'"'aoc compile'"'"' first)'
+          elif [[ $actual == *$'\n'* ]]; then
+            ok=0
+            msg='malformed program output'
+          elif [[ ! -f $output ]]; then
+            ok=0
+            msg="no matching output file: $output"
+          else
+            expected=$(<"$output")
+            if [[ $expected == *$'\t'* ]]; then
+              exp_f=("${expected%%$'\t'*}" "${expected#*$'\t'}")
+            else
+              exp_f=("$expected" '')
+            fi
+            for part in 1 2; do
+              exp=${exp_f[part]:-}
+              if [[ -z $exp ]]; then
+                note+="  [part $part: no expected output, skipped]"
+                continue
+              fi
+              (( checked++ ))
+              act=${actual_f[$((part * 2))]:-}
+              if [[ -z $act ]]; then
+                ok=0; msg+="part$part: program produced no result (expected '$exp'); "
+              elif [[ $act != "$exp" ]]; then
+                ok=0; msg+="part$part: expected '$exp', got '$act'; "
+              fi
+            done
+            if (( checked == 0 )); then
+              ok=0; msg='output file empty'
+            fi
+          fi
+
+          if (( ok )); then
+            print "PASS [$language] ${year}/${day_fmt}/$case  part1=${actual_f[2]:-?} (${actual_f[1]:-?}s)  part2=${actual_f[4]:-none} (${actual_f[3]:-?}s)$note"
+          else
+            print "FAIL [$language] ${year}/${day_fmt}/$case  $msg"
+            (( failures++ ))
+          fi
+        done
+      done
+    done
+  done
+
+  print "aoc test: $(( total - failures ))/$total examples passed"
+  (( failures == 0 )) || exit 1
+}
+
+# Implementation for the `compile` command.
+_aoc_compile() {
+  local year day language day_fmt
+  for year in $years; do
+    for day in $days; do
+      day_fmt=$(_aoc_day_fmt $day)
+      for language in $languages; do
+        if (( ${+_aoc_compile_commands[$language]} )); then
+          _aoc_expand "${_aoc_compile_commands[$language]}" "$year" "$day_fmt"
+          eval $REPLY
+        else
+          print -u2 "aoc: language '$language' has no compile command, skipping"
+        fi
+      done
+    done
+  done
+}
+
+# Implementation for the `fetch` command.
+_aoc_fetch() {
+  local year day day_fmt out
+  if [[ -z ${ADVENT_OF_CODE_SESSION:-} ]]; then
+    _aoc_error 'ADVENT_OF_CODE_SESSION is not set'
+  fi
+  for year in $years; do
+    for day in $days; do
+      day_fmt=$(_aoc_day_fmt $day)
+      mkdir -p infiles/${year}/${day_fmt}
+      out=infiles/${year}/${day_fmt}/input.txt
+      if curl -sf -H "Cookie: session=$ADVENT_OF_CODE_SESSION" "https://adventofcode.com/${year}/day/${day}/input" -o "$out"; then
+        print "fetched $out"
+      else
+        rm -f "$out"
+        print -u2 "aoc: failed to fetch ${year} day ${day} (check ADVENT_OF_CODE_SESSION)"
+        exit 1
+      fi
+    done
+  done
+}
+
 # Output an error message caused by misuse of this command-line utility.
 _aoc_error() {
   print -u2 "aoc: $*"
@@ -48,10 +197,27 @@ _aoc_error() {
   exit 1
 }
 
+# Split $2 on single-character separator $1 into the REPLY array.
+_aoc_split() {
+  local IFS=$1
+  REPLY=(${=2})
+}
+
 # Split a CSV into individual values.
 _aoc_split_csv() {
-  local IFS=','
-  REPLY=(${=1})
+  _aoc_split ',' "$1"
+}
+
+# Expand {build}, {year} and {day} placeholders in template.
+_aoc_expand() {
+  REPLY=${1//"{build}"/$BUILD_DIR}
+  REPLY=${REPLY//"{year}"/$2}
+  REPLY=${REPLY//"{day}"/$3}
+}
+
+# Format a day to be zero-padded.
+_aoc_day_fmt() {
+  printf '%02d' $((10#$1))
 }
 
 # MARK: Parsing
@@ -127,5 +293,9 @@ done
 
 # MARK: Dispatch
 
-print -u2 "aoc: command '$command' is not implemented yet"
-exit 1
+case $command in
+  solve) _aoc_solve ;;
+  test) _aoc_test ;;
+  compile) _aoc_compile ;;
+  fetch) _aoc_fetch ;;
+esac
