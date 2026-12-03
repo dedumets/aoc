@@ -14,7 +14,7 @@ typeset -A _aoc_compile_commands
 # -outputdir redirects the .hi/.o/stub files, -o redirects the final binary
 # -v0 silences compiler warnings
 # -optl-Wl,-w silences the ld linker warnings
-_aoc_compile_commands[haskell]="mkdir -p {build}/haskell/{year} && ghc -v0 -O2 -optl-Wl,-w -outputdir {build}/haskell/{year} -o {build}/haskell/{year}/{day} ./{year}/haskell/{day}.hs"
+_aoc_compile_commands[haskell]="mkdir -p {build}/haskell/{year} && ghc -v0 -O2 -optl-Wl,-w -i./{year}/haskell -outputdir {build}/haskell/{year} -o {build}/haskell/{year}/{day} ./{year}/haskell/{day}.hs"
 
 typeset -A _aoc_runner_commands
 _aoc_runner_commands[haskell]="./{build}/haskell/{year}/{day}"
@@ -50,14 +50,24 @@ _aoc_usage() {
 #
 # Runs the selected solutions against the real input data and outputs its results.
 _aoc_solve() {
-  local year day language day_fmt
+  local year day language day_fmt out part i
+  local -a fields
   for year in $years; do
     for day in $days; do
       day_fmt=$(_aoc_day_fmt $day)
       for language in $languages; do
         if (( ${+_aoc_runner_commands[$language]} )); then
           _aoc_expand "${_aoc_runner_commands[$language]}" "$year" "$day_fmt"
-          eval "cat ./infiles/${year}/${day_fmt}/input.txt | $REPLY"
+          print "${year}/${day_fmt} [$language]"
+          out=$(eval "cat ./infiles/${year}/${day_fmt}/input.txt | $REPLY")
+          _aoc_split $'\t' "$out"; fields=("${REPLY[@]}")
+          if (( ${#fields[@]} == 0 )); then
+            print "  (no output)"
+          fi
+          for (( i = 1; i < ${#fields[@]}; i += 2 )); do
+            part=$(( (i + 1) / 2 ))
+            print "  part $part: ${fields[$((i + 1))]:-?} (${fields[$i]:-?})"
+          done
         else
           print -u2 "aoc: language '$language' has no runner command, skipping"
         fi
@@ -136,7 +146,7 @@ _aoc_test() {
           fi
 
           if (( ok )); then
-            print "PASS [$language] ${year}/${day_fmt}/$case  part1=${actual_f[2]:-?} (${actual_f[1]:-?}s)  part2=${actual_f[4]:-none} (${actual_f[3]:-?}s)$note"
+            print "PASS [$language] ${year}/${day_fmt}/$case  part1=${actual_f[2]:-?} (${actual_f[1]:-?})  part2=${actual_f[4]:-none} (${actual_f[3]:-?})$note"
           else
             print "FAIL [$language] ${year}/${day_fmt}/$case  $msg"
             (( failures++ ))
