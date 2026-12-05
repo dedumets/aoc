@@ -40,8 +40,8 @@ press v (x : xs)
   | x == '[' = press' v (fst (splitAt (length xs - 1) xs))
   | otherwise = error "Invalid button!"
 
-combine :: Int -> [String] -> M.Map (Int, String) Int -> Int -> Int -> M.Map (Int, String) Int
-combine n buttons cache depth maxDepth
+combineWithDepth :: Int -> [String] -> M.Map (Int, String) Int -> Int -> Int -> M.Map (Int, String) Int
+combineWithDepth n buttons cache depth maxDepth
   | depth > maxDepth = cache
   | otherwise =
       let actions = zip (repeat n) buttons
@@ -54,18 +54,44 @@ combine n buttons cache depth maxDepth
                     ( \action ->
                         let result = n `press` snd action
                             newCache = M.insert action result cache
-                         in combine result buttons newCache (depth + 1) maxDepth
+                         in combineWithDepth result buttons newCache (depth + 1) maxDepth
                     )
                     undiscovered
                 )
 
+combineWithLength :: Int -> [String] -> M.Map (Int, String) Int -> Int -> M.Map (Int, String) Int
+combineWithLength n buttons cache maxLength
+  | length (show n) > maxLength = cache
+  | otherwise =
+      let actions = zip (repeat n) buttons
+          undiscovered = filter (\action -> action `M.notMember` cache) actions
+       in case undiscovered of
+            [] -> cache
+            rest ->
+              foldr
+                ( \action acc ->
+                    let result = n `press` snd action
+                        newCache = M.insert action result acc
+                     in combineWithLength result buttons newCache maxLength
+                )
+                cache
+                undiscovered
+
 part1 :: String -> Int
 part1 input =
   let buttons = words input
-      combinations = combine 0 buttons M.empty 1 3
+      combinations = combineWithDepth 0 buttons M.empty 1 3
       results = M.elems combinations
    in sum (L.nub results)
+
+part2 :: String -> Int
+part2 input =
+  let buttons = words input
+      combinations = combineWithLength 0 buttons M.empty 4
+      results = M.elems combinations
+   in sum (filter (\result -> result < 10000) (L.nub results))
 
 main = do
   contents <- getContents
   solve part1 contents
+  solve part2 contents
