@@ -46,17 +46,23 @@ square (row : rest) =
    in map (\pair -> let delta = snd pair - fst pair in (fst pair, 0, snd pair, delta)) matches ++ square rest
 
 -- TODO: Merge with `square` (needs refactor of part 1)
-square' :: [(Coordinate, Coordinate)] -> [(Coordinate, Coordinate, Coordinate, Coordinate)]
-square' [] = []
-square' (top : rest) =
+square' :: [(Coordinate, Coordinate)] -> [[Coordinate]] -> [(Coordinate, Coordinate, Coordinate, Coordinate)]
+square' [] _ = []
+square' (top : rest) trees =
   let topL = fst top
       topR = snd top
       delta = topL `diff` topR
       yd = fst delta
       xd = snd delta
-      candidates = filter (\bot -> let botL = fst bot; botR = snd bot in topL /= botL && topR /= botR && botL `diff` botR == delta) rest
-      matches = filter (\bot -> let botL = fst bot; botR = snd bot in fst botL - xd == fst topL && snd botL + yd == snd topL && fst botR - xd == fst topR && snd botR + yd == snd topR) candidates
-   in map (\bot -> (fst top, snd top, fst bot, snd bot)) matches ++ square' rest
+      botLY = fst topL + xd
+      botLX = snd topL - yd
+      botL = (botLY, botLX)
+      botRY = fst topR + xd
+      botRX = snd topR - yd
+      botR = (botRY, botRX)
+      botLValid = length trees - 1 >= botLY && botL `elem` (trees !! botLY)
+      botRValid = length trees - 1 >= botRY && botR `elem` (trees !! botRY)
+   in if botLValid && botRValid then (topL, topR, botL, botR) : square' rest trees else square' rest trees
 
 part1 :: String -> Int
 part1 input =
@@ -71,7 +77,7 @@ part2 input =
   let rows = lines input
       trees = rows `locate` '#'
       pairs = pair' trees
-      squares = square' pairs
+      squares = square' pairs trees
    in length squares
 
 main = do
