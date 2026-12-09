@@ -1,4 +1,4 @@
-module Aoc (solveInt, solveString) where
+module Aoc (solve) where
 
 import Control.DeepSeq (NFData, force)
 import Control.Exception (evaluate)
@@ -21,16 +21,9 @@ trimZeros s
   | '.' `elem` s = dropWhileEnd (== '.') (dropWhileEnd (== '0') s)
   | otherwise = s
 
-solveInt :: (String -> Int) -> String -> IO ()
-solveInt f input = do
-  forced <- evaluate (force input)
-  t0 <- getMonotonicTimeNSec
-  r <- evaluate (force (f forced))
-  t1 <- getMonotonicTimeNSec
-  putStr $ formatDuration (t1 - t0) ++ "\t" ++ show r ++ "\t"
-
-solveString :: (String -> String) -> String -> IO ()
-solveString f input = do
+-- Runs one part of a solution, printing it's result.
+solve :: (NFData a, Show a) => (String -> a) -> String -> IO ()
+solve f input = do
   forced <- evaluate (force input)
   t0 <- getMonotonicTimeNSec
   r <- evaluate (force (f forced))

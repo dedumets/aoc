@@ -1,4 +1,4 @@
-import Aoc (solveInt)
+import Aoc (solve)
 import Data.Map qualified as M
 import System.IO
 
@@ -37,5 +37,5 @@ part2 input =
 
 main = do
   contents <- getContents
-  solveInt part1 contents
-  solveInt part2 contents
+  solve part1 contents
+  solve part2 contents

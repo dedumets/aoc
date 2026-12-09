@@ -1,4 +1,4 @@
-import Aoc (solveInt)
+import Aoc (solve)
 import Data.Char (digitToInt)
 import Data.List qualified as L
 import Data.Map qualified as M
@@ -93,5 +93,5 @@ part2 input =
 
 main = do
   contents <- getContents
-  solveInt part1 contents
-  solveInt part2 contents
+  solve part1 contents
+  solve part2 contents

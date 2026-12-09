@@ -1,4 +1,4 @@
-import Aoc (solveString)
+import Aoc (solve)
 import Data.List qualified as L
 import Data.Map qualified as M
 
@@ -71,4 +71,4 @@ part1 input =
 
 main = do
   contents <- getContents
-  solveString part1 contents
+  solve part1 contents

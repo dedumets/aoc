@@ -60,13 +60,13 @@ _aoc_solve() {
           _aoc_expand "${_aoc_runner_commands[$language]}" "$year" "$day_fmt"
           print "${year}/${day_fmt} [$language]"
           out=$(eval "cat ./infiles/${year}/${day_fmt}/input.txt | $REPLY")
-          _aoc_split $'\t' "$out"; fields=("${REPLY[@]}")
+          _aoc_split $'\t' "$out"; _aoc_decode_results; fields=("${REPLY[@]}")
           if (( ${#fields[@]} == 0 )); then
             print "  (no output)"
           fi
           for (( i = 1; i < ${#fields[@]}; i += 2 )); do
             part=$(( (i + 1) / 2 ))
-            print "  part $part: ${fields[$((i + 1))]:-?} (${fields[$i]:-?})"
+            print -r -- "  part $part: ${fields[$((i + 1))]:-?} (${fields[$i]:-?})"
           done
         else
           print -u2 "aoc: language '$language' has no runner command, skipping"
@@ -106,7 +106,7 @@ _aoc_test() {
           (( total++ ))
           actual=$(eval "cat $input | $runner")
           rc=$?
-          _aoc_split $'\t' "$actual"; actual_f=("${REPLY[@]}")
+          _aoc_split $'\t' "$actual"; _aoc_decode_results; actual_f=("${REPLY[@]}")
 
           ok=1; msg=''; note=''; checked=0
           if (( rc != 0 )); then
@@ -146,9 +146,9 @@ _aoc_test() {
           fi
 
           if (( ok )); then
-            print "PASS [$language] ${year}/${day_fmt}/$case  part1=${actual_f[2]:-?} (${actual_f[1]:-?})  part2=${actual_f[4]:-none} (${actual_f[3]:-?})$note"
+            print -r -- "PASS [$language] ${year}/${day_fmt}/$case  part1=${actual_f[2]:-?} (${actual_f[1]:-?})  part2=${actual_f[4]:-none} (${actual_f[3]:-?})$note"
           else
-            print "FAIL [$language] ${year}/${day_fmt}/$case  $msg"
+            print -r -- "FAIL [$language] ${year}/${day_fmt}/$case  $msg"
             (( failures++ ))
           fi
         done
@@ -211,6 +211,91 @@ _aoc_error() {
 _aoc_split() {
   local IFS=$1
   REPLY=(${=2})
+}
+
+# Decode a quoted string literal into its raw value.
+#
+# The decoded value is stored in REPLY.
+_aoc_decode_string() {
+  local s=$1 q
+  REPLY=$s
+  q=${s[1]}
+  [[ ( $q == '"' || $q == "'" ) && ${#s} -ge 2 && ${s[-1]} == $q ]] || return 0
+  local body=${s:1:-1}
+  local out='' i=1 n=${#body} c e j hex code
+  while (( i <= n )); do
+    c=${body[i]}
+    if [[ $c == '\' && $(( i + 1 )) -le $n ]]; then
+      e=${body[i+1]}
+      case $e in
+        n) out+=$'\n'; (( i += 2 )) ;;
+        t) out+=$'\t'; (( i += 2 )) ;;
+        r) out+=$'\r'; (( i += 2 )) ;;
+        b) out+=$'\b'; (( i += 2 )) ;;
+        f) out+=$'\f'; (( i += 2 )) ;;
+        v) out+=$'\v'; (( i += 2 )) ;;
+        a) out+=$'\a'; (( i += 2 )) ;;
+        '\') out+='\'; (( i += 2 )) ;;
+        '"') out+='"'; (( i += 2 )) ;;
+        "'") out+="'"; (( i += 2 )) ;;
+        x|U|u)
+          # hex escapes: \xHH, \UXXXXXXXX, \uXXXX, \u{...}
+          case $e in
+            x) hex=${body[i+2,i+3]}; j=$(( i + 4 )) ;;
+            U) hex=${body[i+2,i+9]}; j=$(( i + 10 )) ;;
+            u)
+              if [[ ${body[i+2]} == '{' ]]; then
+                j=$(( i + 3 )); hex=''
+                while (( j <= n )) && [[ ${body[j]} =~ '^[0-9a-fA-F]$' ]]; do
+                  hex+=${body[j]}
+                  (( j += 1 ))
+                done
+                if [[ -n $hex && ${body[j]} == '}' ]]; then
+                  (( j += 1 ))
+                else
+                  hex=''
+                fi
+              else
+                hex=${body[i+2,i+5]}; j=$(( i + 6 ))
+              fi
+              ;;
+          esac
+          if [[ $hex =~ '^[0-9a-fA-F]+$' ]]; then
+            out+=$(printf "\\U$(printf '%08x' $(( 16#$hex )))")
+            i=$j
+          else
+            out+=$c$e; (( i += 2 ))
+          fi
+          ;;
+        [0-9])
+          # decimal escape
+          j=$(( i + 1 )); code=''
+          while (( j <= n )) && [[ ${body[j]} == [0-9] ]]; do
+            code+=${body[j]}
+            (( j += 1 ))
+          done
+          out+=$(printf "\\U$(printf '%08x' $(( 10#$code )))")
+          i=$j
+          ;;
+        *) out+=$c$e; (( i += 2 )) ;;
+      esac
+    else
+      out+=$c
+      (( i += 1 ))
+    fi
+  done
+  REPLY=$out
+}
+
+# Decode the result fields of a split program output in-place.
+_aoc_decode_results() {
+  local -a arr=("${REPLY[@]}")
+  local i
+  for (( i = 2; i <= ${#arr[@]}; i += 2 )); do
+    _aoc_decode_string "${arr[$i]}"
+    arr[$i]=$REPLY
+  done
+  REPLY=("${arr[@]}")
 }
 
 # Split a CSV into individual values.
