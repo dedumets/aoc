@@ -7,6 +7,15 @@ Unlike the past two years, I won't be able to participate in Advent of Code in r
 ## Results
 
 Day   -Part 1-   -Part 2-
+ 12          -          -
+ 11   04:19:42          -
+ 10          -          -
+  9   14:04:02          -
+  8          -          -
+  7   13:51:15          -
+  6       >24h          -
+  5   16:29:03   17:34:12
+  4       >24h          -
   3   08:47:37   15:46:24
   2   02:55:36   08:32:10
   1   09:21:30   09:28:08
