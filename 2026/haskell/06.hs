@@ -1,41 +1,40 @@
 import Aoc (solve)
 import Data.Char (isPunctuation)
-import Data.Function (on)
+import Data.List (unfoldr)
 import Data.Map qualified as Map
 
 -- Splits a string into a list of strings based on a delimiting character.
 wordsBy :: Char -> String -> [String]
-wordsBy c s = case dropWhile (== c) s of
-  "" -> []
-  s' -> w : wordsBy c s''
-    where
-      (w, s'') = break (== c) s'
+wordsBy c = unfoldr $ \s -> case dropWhile (== c) s of
+  "" -> Nothing
+  s' -> Just (break (== c) s')
 
 -- Parses a single input row in the format `[node]-[node],[node]...`, returning
 -- a map keyed by each node with its defined connections as a list of values.
 link :: String -> Map.Map Int [Int]
 link input =
-  let (key, rest) = break isPunctuation input
+  let (key, _ : rest) = break isPunctuation input
       key' = read key
-      values = map read . wordsBy ',' $ drop 1 rest
+      values = map read . wordsBy ',' $ rest
       keyToValues = Map.singleton key' values
-      valuesToKey = foldr (\value acc -> Map.insert value [key'] acc) Map.empty values
+      valuesToKey = Map.fromList [(v, [key']) | v <- values]
    in Map.union keyToValues valuesToKey
 
--- Finds the middle of a square grid of orthagonally connected nodes.
+-- Finds the middle of a square grid of orthogonally connected nodes.
 middle :: Map.Map Int [Int] -> Int
 middle links
-  | length core == 1 = head $ Map.keys core
+  | Map.size core == 1 = fst $ Map.findMin core
   | otherwise = middle next
   where
     edge = Map.filter ((<= 3) . length) links
+    done = Map.keys edge
     core = Map.difference links edge
-    next = Map.map (\vs -> filter (\v -> not $ v `elem` Map.keys edge) vs) core
+    next = Map.map (filter (`notElem` done)) core
 
 part1 :: String -> Int
 part1 input =
   let rows = lines input
-      links = foldr (\row acc -> Map.unionWith (++) acc $ link row) Map.empty rows
+      links = Map.unionsWith (++) (map link rows)
    in middle links
 
 main = do
