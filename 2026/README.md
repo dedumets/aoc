@@ -8,10 +8,10 @@ Unlike the past two years, I won't be able to participate in Advent of Code in r
 
 Day   -Part 1-   -Part 2-
  12          -          -
- 11   04:19:42          -
- 10          -          -
+ 11   04:19:42       >24h
+ 10       >24h          -
   9   14:04:02          -
-  8          -          -
+  8       >24h          -
   7   13:51:15          -
   6       >24h          -
   5   16:29:03   17:34:12
