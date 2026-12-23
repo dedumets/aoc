@@ -1,41 +1,40 @@
 import Aoc (solve)
-import Data.List
 
--- Checks if a barcode can be recreated by a specific instruction sequence.
-match :: String -> String -> Bool
-match [] _ = True
-match ('?' : xs) (y : ys) = match xs (ys ++ [y])
-match (x : xs) (y : ys)
-  | x == y = match xs (ys ++ [y])
-  | otherwise = False
+-- Compares an instruction set to a barcode partition of equal or shorter
+-- length. Returns an augmented instruction set with new colors filled in by
+-- the partition if the set can match the entire barcode, or Nothing otherwise.
+evalBarcodePartition :: String -> String -> Maybe String
+evalBarcodePartition barcode instructions = evalBarcodePartition' barcode instructions []
+  where
+    evalBarcodePartition' [] [] processed = Just (reverse processed)
+    evalBarcodePartition' [] rest processed = Just ((reverse processed) ++ rest)
+    evalBarcodePartition' _ [] _ = error "Invalid partition!"
+    evalBarcodePartition' (x : xs) (y : ys) processed
+      | x == y = evalBarcodePartition' xs ys (y : processed)
+      | x == '?' = evalBarcodePartition' xs ys (y : processed)
+      | y == '?' = evalBarcodePartition' xs ys (x : processed)
+      | otherwise = Nothing
 
--- Given a list of allowed instructions, a generated list of instructions, and
--- a target barcode, recursively continues expanding the list of instructions
--- until the target barcode can be generated as short as possible from the
--- allowed instruction set.
-mutate :: [Char] -> [[Char]] -> [Char] -> [Char]
-mutate set candidates barcode =
-  let instructions = concat (map (\instruction -> permutations instruction) candidates)
-      result = find (\instruction -> match barcode instruction) instructions
-   in case result of
-        Just i -> i
-        Nothing ->
-          let next = concat (map (\i -> (map (\c -> (i : c)) candidates)) set)
-           in mutate set next barcode
+-- Splits a string into a list of substrings of a specific length. The last
+-- element in the resulting list may be shorter if the string does not divide
+-- equally by the requested length.
+partitionByLength :: String -> Int -> [String]
+partitionByLength [] _ = []
+partitionByLength str len = take len str : partitionByLength (drop len str) len
 
 -- Repairs a broken barcode by converting it into the smallest character
 -- sequence that can accurately represent it, given infinite cycles.
 repair :: String -> String
-repair barcode
-  | minLength == 0 = "r"
-  | minLength == 1 = [(candidates !! 0)]
-  | otherwise =
-      if match barcode candidates
-        then candidates
-        else mutate candidates [candidates] barcode
+repair barcode = repair' barcode "?"
   where
-    candidates = filter (\c -> c /= '?') (nub barcode)
-    minLength = length candidates
+    repair' barcode instructions =
+      let partitions = partitionByLength barcode $ length instructions
+       in compose partitions instructions
+      where
+        compose [] instructions' = instructions'
+        compose (x : xs) instructions' = case evalBarcodePartition x instructions' of
+          Just instructions'' -> compose xs instructions''
+          Nothing -> repair' barcode (instructions ++ "?")
 
 part1 :: String -> Int
 part1 input =
@@ -44,6 +43,13 @@ part1 input =
       lengths = map length instructions
    in sum lengths
 
+part2 :: String -> Int
+part2 input =
+  let barcode = filter (/= '\n') input
+      instructions = repair barcode
+   in length instructions
+
 main = do
   contents <- getContents
   solve part1 contents
+  solve part2 contents
